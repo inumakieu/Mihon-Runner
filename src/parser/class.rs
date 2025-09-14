@@ -294,8 +294,8 @@ fn parse_instructions(insns: &[u8]) -> Vec<Instruction> {
                 i += 1;
 
                 let registers_byte = insns[i];
-                let source = get_lower_bits(registers_byte, 4);
-                let destination = registers_byte >> 4;
+                let source = registers_byte >> 4;
+                let destination = get_lower_bits(registers_byte, 4);
 
                 i += 1;
 
@@ -407,8 +407,8 @@ fn parse_instructions(insns: &[u8]) -> Vec<Instruction> {
             0x12 => {
                 // const/4
                 i += 1;
-                let destination = insns[i] >> 4;
-                let literal: i8 = i8::from_le_bytes([get_lower_bits(insns[i], 4)]);
+                let destination = get_lower_bits(insns[i], 4);
+                let literal: i8 = i8::from_le_bytes([insns[i] >> 4]);
 
                 i += 1;
                 instructions.push(Instruction::Const4Bit {
@@ -2365,7 +2365,8 @@ pub fn parse_class_data(
         return DexClass {
             name: "<unknown>".to_string(),
             super_class: None,
-            fields: HashMap::new(),
+            static_fields: HashMap::new(),
+            instance_fields: HashMap::new(),
             methods: HashMap::new(),
         };
     }
@@ -2398,7 +2399,7 @@ pub fn parse_class_data(
     }
 
     // 3️⃣ Parse static fields
-    let mut fields: HashMap<String, DexField> = HashMap::new();
+    let mut static_fields: HashMap<String, DexField> = HashMap::new();
     let mut prev_field_idx = 0;
     for _ in 0..static_fields_size {
         let (field_idx_diff, c) = read_uleb128(data, cursor);
@@ -2432,20 +2433,19 @@ pub fn parse_class_data(
                 let (static_values, _) =
                     parse_encoded_array(data, class_def.static_values_off as usize, container);
 
-                for (i, field) in fields.values_mut().enumerate() {
-                    if field.is_static {
-                        if let Some(val) = static_values.get(i) {
-                            field.value = Some(val.clone());
-                        }
+                for (i, field) in static_fields.values_mut().enumerate() {
+                    if let Some(val) = static_values.get(i) {
+                        field.value = Some(val.clone());
                     }
                 }
             }
-            fields.insert(field_name.clone(), field);
+            static_fields.insert(field_name.clone(), field);
         }
     }
 
     // 4️⃣ Parse instance fields
     prev_field_idx = 0;
+    let mut instance_fields: HashMap<String, DexField> = HashMap::new();
     for i in 0..instance_fields_size {
         let (field_idx_diff, c) = read_uleb128(data, cursor);
         cursor = c;
@@ -2468,7 +2468,7 @@ pub fn parse_class_data(
                 })
                 .unwrap_or_else(|| (0, "<unknown>".to_string()));
 
-            fields.insert(
+            instance_fields.insert(
                 field_name.clone(),
                 DexField {
                     ty: field_type,
@@ -2545,7 +2545,8 @@ pub fn parse_class_data(
     DexClass {
         name: class_name,
         super_class: super_class_name,
-        fields,
+        static_fields,
+        instance_fields,
         methods,
     }
 }

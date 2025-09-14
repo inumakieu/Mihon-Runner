@@ -6,18 +6,29 @@ use crate::parser::class::parse_class_data;
 use crate::save_class_to_file;
 
 pub struct Parser {
-    bytes: Vec<u8>,
-    data: Vec<u8>,
-    container: Option<DexContainer>,
-    strings: Vec<String>,
-    classes: Vec<DexClass>,
-    cursor: usize,
+    pub bytes: Vec<u8>,
+    pub debug_enabled: bool,
+    pub data: Vec<u8>,
+    pub container: Option<DexContainer>,
+    pub strings: Vec<String>,
+    pub classes: Vec<DexClass>,
+    pub cursor: usize,
+}
+
+#[macro_export]
+macro_rules! parser_log {
+    ($parser:expr, $($arg:tt)*) => {
+        if $parser.debug_enabled {
+            println!($($arg)*);
+        }
+    };
 }
 
 impl Parser {
-    pub fn new(bytes: Vec<u8>) -> Self {
+    pub fn new(bytes: Vec<u8>, debug_enabled: bool) -> Self {
         Self {
             bytes,
+            debug_enabled,
             data: Vec::new(),
             container: None,
             strings: Vec::new(),
@@ -27,25 +38,25 @@ impl Parser {
     }
 
     pub fn parse(&mut self) {
-        println!("Parsing Header item.");
+        parser_log!(self, "Parsing Header item.");
         let header_item: Header_Item = self.parse_header();
 
-        println!("Parsing string_id_items.");
+        parser_log!(self, "Parsing string_id_items.");
         let string_id_items = self.parse_ids_array(header_item.string_ids_size as usize * 4);
 
-        println!("Parsing type_id_items.");
+        parser_log!(self, "Parsing type_id_items.");
         let type_id_items = self.parse_ids_array(header_item.type_ids_size as usize * 4);
 
-        println!("Parsing proto_id_items.");
+        parser_log!(self, "Parsing proto_id_items.");
         let proto_id_items = self.parse_proto_id_array(header_item.proto_ids_size);
 
-        println!("Parsing field_id_items.");
+        parser_log!(self, "Parsing field_id_items.");
         let field_id_items = self.parse_field_id_array(header_item.field_ids_size);
 
-        println!("Parsing method_id_items.");
+        parser_log!(self, "Parsing method_id_items.");
         let method_id_items = self.parse_method_id_array(header_item.method_ids_size);
 
-        println!("Parsing class_defs.");
+        parser_log!(self, "Parsing class_defs.");
         let class_defs = self.parse_class_defs_array(header_item.class_defs_size);
 
         self.container = Some(
@@ -60,7 +71,7 @@ impl Parser {
             }
         );
 
-        println!("Parsing Data section.");
+        parser_log!(self, "Parsing Data section.");
         self.data = self.bytes[(header_item.data_off as usize)..(header_item.data_off + header_item.data_size) as usize].try_into().unwrap();
 
         self.strings = string_id_items.iter()
@@ -185,16 +196,16 @@ impl Parser {
                     );
 
                     // TODO: Support filter
-                    println!("Parsing class -> {}", name);
+                    parser_log!(self, "Parsing class -> {}", name);
                     let dex_class = parse_class_data(&self.data, class_def, &container);
                     self.classes.push(dex_class.clone());
 
-                    println!("Saving class -> {}", name);
+                    parser_log!(self, "Saving class -> {}", name);
                     save_class_to_file(&dex_class, &dex_class.name).expect("Saving class to file failed.");
                 }
             
             },
-            None => println!("DexContainer is empty."),
+            None => parser_log!(self, "DexContainer is empty."),
         }
     }
 

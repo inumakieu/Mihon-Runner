@@ -1,5 +1,5 @@
 use std::fs::{File};
-use std::io::{BufWriter, Write};
+use std::io::{BufWriter, BufReader, Write};
 
 use crate::types::DexClass;
 
@@ -9,6 +9,17 @@ pub fn save_class_to_file(class: &DexClass, path: &str) -> std::io::Result<()> {
     let dirs = full_path.rsplit_once('/').expect("Filepath is corrupted.");
     std::fs::create_dir_all(dirs.0).expect("Creating directories failed.");
     return std::fs::write(full_path, json_string);
+}
+
+pub fn class_file_to_class(path: &str) -> Option<DexClass> {
+    let full_path = "out/".to_owned() + path.rsplit_once(";").expect("Couldnt remove ;").0;
+
+    let file = File::open(full_path).expect("Opening file failed");
+    let reader = BufReader::new(file);
+
+    // Read the JSON contents of the file as an instance of `User`.
+    let class: DexClass = serde_json::from_reader(reader).expect("Parsing content to class failed.");
+    return Some(class)
 }
 
 pub fn save_strings_to_file(strings: &[(usize, String)], path: &str) -> std::io::Result<()> {

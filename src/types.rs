@@ -252,7 +252,7 @@ pub enum Instruction {
     ConstMethodType { dst: u8, method_proto_ref: u16 },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum DexValue {
     Byte(i8),
     Short(i16),
@@ -272,6 +272,17 @@ pub enum DexValue {
     Enum(String),          // field_id → name
     Array(Vec<DexValue>),  // encoded_array
     Annotation(Vec<(String, DexValue)>), // encoded_annotation as (name, value)
+    Object(usize),
+    Void
+}
+
+impl DexValue {
+    pub fn to_boolean(&self) -> Option<DexValue> {
+        match self {
+            DexValue::Int(v) => Some(DexValue::Boolean(*v != 0)),
+            _ => None, // unsupported conversion
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -294,7 +305,8 @@ pub struct DexMethod {
 pub struct DexClass {
     pub name: String,
     pub super_class: Option<String>,
-    pub fields: HashMap<String, DexField>,
+    pub static_fields: HashMap<String, DexField>,
+    pub instance_fields: HashMap<String, DexField>,
     pub methods: HashMap<String, DexMethod>,
 }
 
@@ -370,9 +382,14 @@ impl DexContainer {
 
     /// Convenience: method_id -> string data offset
     pub fn method_id_to_string_offset(&self, method_id: usize) -> Option<u32> {
-        self.type_to_string_offset(
-            self.method_id_items.get(method_id).unwrap().class_idx as usize
+        self.string_offset(
+            self.method_id_items.get(method_id).unwrap().name_idx as usize
         )
+    }
+
+    /// Convenience: method_id -> class_id -> string data offset
+    pub fn method_id_to_class_string_offset(&self, method_id: usize) -> usize {
+        self.method_id_items.get(method_id).unwrap().class_idx as usize
     }
 }
 
